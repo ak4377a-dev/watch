@@ -1,0 +1,79 @@
+name: Unzip and Build APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  unzip-and-build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Unzip project and commit to repo
+        id: prep
+        run: |
+          ZIP_FILE=$(find . -maxdepth 1 -type f -name "*.zip" | head -n 1)
+          if [ -n "$ZIP_FILE" ]; then
+            echo "发现压缩包: $ZIP_FILE，开始云端解压..."
+            # 排除 .github 目录，避免 GitHub 默认 Token 无权推送 workflow 文件导致报错
+            unzip -o "$ZIP_FILE" -x ".github/*" "*/.github/*" "__MACOSX/*" "*.DS_Store"
+            rm -f "$ZIP_FILE"
+
+            # 兼容压缩包外层多套了一层目录的情况
+            if [ ! -f "settings.gradle.kts" ] && [ -f "BandNavBridge/settings.gradle.kts" ]; then
+              rm -rf BandNavBridge/.github
+              cp -r BandNavBridge/. .
+              rm -rf BandNavBridge
+            fi
+
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add -A
+            if ! git diff --cached --quiet; then
+              git commit -m "chore: 云端自动解压项目源码"
+              git push || echo "⚠️ 回写源码到仓库失败（请检查 Workflow permissions），将继续编译 APK"
+            fi
+          else
+            echo "未检测到压缩包，直接进入编译阶段。"
+          fi
+
+          if [ -f "settings.gradle.kts" ]; then
+            echo "has_project=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_project=false" >> "$GITHUB_OUTPUT"
+            echo "尚未检测到工程文件，请上传 BandNavBridge.zip 后自动触发。"
+          fi
+
+      - name: Set up JDK 17
+        if: steps.prep.outputs.has_project == 'true'
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Setup Gradle 8.7
+        if: steps.prep.outputs.has_project == 'true'
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Build Debug APK
+        if: steps.prep.outputs.has_project == 'true'
+        run: gradle assembleDebug --stacktrace
+
+      - name: Upload APK Artifact
+        if: steps.prep.outputs.has_project == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: BandNavBridge-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
