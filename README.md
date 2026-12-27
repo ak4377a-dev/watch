@@ -1,19 +1,6 @@
-# BandNavBridge（华为手环免 Root 导航流转）
+# BandNavBridge v1.1（支持 OriginOS 原子通知 / Android 16 Live Updates）
 
-通过 Android 原生 `NotificationListenerService` 监听高德/百度/腾讯地图的常驻导航通知，提取转向与距离信息、自动加上方向箭头并做防刷屏去重，再以普通通知推送给华为运动健康，从而在华为手环上实时显示导航提示。
-
-## 一、用 GitHub Actions 云端打包 APK（无需安装 Android Studio）
-
-1. 在 GitHub 新建一个仓库（公开或私有均可，例如 `BandNavBridge`）。
-2. 将压缩包解压后的全部文件上传到仓库根目录（确保 `.github/workflows/build-apk.yml` 路径存在）。
-3. 打开仓库顶部的 **Actions** 页面 -> 选择 **Build Android Debug APK** -> 点击 **Run workflow**（首次 push 后也会自动触发）。
-4. 等待约 2~3 分钟编译完成，在底部 **Artifacts** 下载 `BandNavBridge-debug-apk`，解压得到 `app-debug.apk` 安装到手机。
-
-## 二、手机端配置步骤
-
-1. **开启通知使用权**：打开「导航流转」App -> 点击「通知使用权 -> 去开启」。
-   - 若系统提示“受限设置”无法勾选：进入手机「设置 -> 应用 -> 导航流转 -> 右上角三个点 -> 允许受限设置」，再回来开启。
-2. **开启发送通知权限** 与 **后台防杀白名单**（OriginOS 建议同时在多任务界面下拉锁定本 App，并开启允许后台高耗电）。
-3. **华为运动健康配置**：打开「华为运动健康 -> 设备 -> 你的华为手环 -> 消息通知」，勾选开启 **导航流转**。
-4. **测试验证**：回到 App 点击「发送测试导航通知」，若华为手环立即震动并弹出 `← / 28米后左转`，即代表链路全部打通。
-5. **实测高德导航**：打开高德地图随便发起一次「模拟导航」，回到 App 底部的「实时抓包调试日志」查看字段。如果遇到特殊版本字段未识别，点「复制」把日志发出来即可精准适配。
+## v1.1 新增能力
+1. 适配 **Android 16 Live Updates**：直接解析 `FLAG_PROMOTED_ONGOING` (`0x40000`) 与 `android.shortCriticalText` 胶囊短文本。
+2. 适配 **vivo OriginOS 原子通知 / 原子岛**：递归遍历 `notification.extras` 中所有嵌套 `Bundle` 与 JSON 字符串，提取藏在厂商自定义字段里的导航转向与距离文本。
+3. 新增 **跨包原子通知监听开关** 与 **「扫描当前原子通知」一键抓包按钮**：快速定位导航原子通知的真实包名与 Extras 键值。
