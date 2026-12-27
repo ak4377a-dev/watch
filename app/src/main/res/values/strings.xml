@@ -1,5 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="app_name">导航流转</string>
-    <string name="service_name">导航流转监听服务</string>
-</resources>
